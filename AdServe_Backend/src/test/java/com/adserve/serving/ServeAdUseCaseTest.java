@@ -8,7 +8,7 @@ import com.adserve.serving.domain.ServableCampaign;
 import com.adserve.serving.domain.ServeOutcome;
 import com.adserve.shared.CampaignId;
 import com.adserve.testsupport.FlakyLedger;
-import com.adserve.testsupport.InMemoryBudgetLedger;
+import com.adserve.memory.InMemoryBudgetLedger;
 import com.adserve.testsupport.InMemoryCandidateSource;
 import com.adserve.testsupport.MutableClock;
 import com.adserve.tracking.domain.TrackingToken;

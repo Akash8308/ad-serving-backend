@@ -1,0 +1,1486 @@
+{
+  "info": {
+    "name": "AdServe API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Built from the API contract in docs/AD_SERVE_OOAD.md section 10. Start the app with --spring.profiles.active=dev,memory (see README). Run the folders in order with the Collection Runner. Note: a category match alone makes a campaign eligible, so the no-fill request sends no categories."
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const now = Date.now();",
+          "pm.collectionVariables.set('startAt', new Date(now - 3600e3).toISOString());",
+          "pm.collectionVariables.set('endAt', new Date(now + 30 * 86400e3).toISOString());"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "campaignId",
+      "value": ""
+    },
+    {
+      "key": "budgetCampaignId",
+      "value": ""
+    },
+    {
+      "key": "requestId",
+      "value": ""
+    },
+    {
+      "key": "trackingToken",
+      "value": ""
+    },
+    {
+      "key": "tamperedToken",
+      "value": ""
+    },
+    {
+      "key": "startAt",
+      "value": ""
+    },
+    {
+      "key": "endAt",
+      "value": ""
+    },
+    {
+      "key": "today",
+      "value": ""
+    },
+    {
+      "key": "tokenB1",
+      "value": ""
+    },
+    {
+      "key": "tokenB2",
+      "value": ""
+    },
+    {
+      "key": "tokenB3",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Happy path (run in order)",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/actuator/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('status UP or DEGRADED', () => pm.expect(['UP','DEGRADED']).to.include(pm.response.json().status));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create campaign",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{advertiserJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/campaigns",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Monsoon Running Shoes\",\n  \"bidMinor\": 1200,\n  \"currency\": \"INR\",\n  \"totalBudgetMinor\": 5000000,\n  \"dailyBudgetMinor\": 500000,\n  \"startAt\": \"{{startAt}}\",\n  \"endAt\": \"{{endAt}}\",\n  \"targeting\": {\n    \"keywords\": [\n      \"running\",\n      \"shoes\"\n    ],\n    \"categories\": [\n      \"sports\"\n    ],\n    \"regions\": [\n      \"IN-KA\",\n      \"IN-MH\"\n    ],\n    \"audienceSegments\": []\n  },\n  \"ads\": [\n    {\n      \"format\": \"BANNER\",\n      \"headline\": \"Find Your Next Running Shoes\",\n      \"creativeUrl\": \"https://cdn.example.com/ad-501.png\",\n      \"destinationUrl\": \"https://example.com/products/shoes\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set('campaignId', b.id);",
+                  "pm.test('starts as DRAFT', () => { pm.expect(b.status).to.eql('DRAFT'); pm.expect(b.servingState).to.eql('DRAFT'); });",
+                  "pm.test('Location header present', () => pm.response.to.have.header('Location'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get campaign",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{advertiserJwt}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/campaigns/{{campaignId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('same campaign', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('campaignId')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update campaign (raise bid)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{advertiserJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/campaigns/{{campaignId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Monsoon Running Shoes v2\",\n  \"bidMinor\": 1200,\n  \"currency\": \"INR\",\n  \"totalBudgetMinor\": 5000000,\n  \"dailyBudgetMinor\": 500000,\n  \"startAt\": \"{{startAt}}\",\n  \"endAt\": \"{{endAt}}\",\n  \"targeting\": {\n    \"keywords\": [\n      \"running\",\n      \"shoes\"\n    ],\n    \"categories\": [\n      \"sports\"\n    ],\n    \"regions\": [\n      \"IN-KA\",\n      \"IN-MH\"\n    ],\n    \"audienceSegments\": []\n  },\n  \"ads\": [\n    {\n      \"format\": \"BANNER\",\n      \"headline\": \"Find Your Next Running Shoes\",\n      \"creativeUrl\": \"https://cdn.example.com/ad-501.png\",\n      \"destinationUrl\": \"https://example.com/products/shoes\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('renamed', () => pm.expect(pm.response.json().name).to.eql('Monsoon Running Shoes v2'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Activate",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{advertiserJwt}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/campaigns/{{campaignId}}/activate"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('ACTIVE and SERVING', () => { const b = pm.response.json(); pm.expect(b.status).to.eql('ACTIVE'); pm.expect(b.servingState).to.eql('SERVING'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Serve ad (FILLED)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Publisher-Key",
+                "value": "{{publisherKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/ads/serve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"publisherId\": \"{{publisherId}}\",\n  \"requestId\": \"{{requestId}}\",\n  \"pageUrl\": \"https://example.com/running-shoes\",\n  \"keywords\": [\n    \"running\",\n    \"fitness\",\n    \"shoes\"\n  ],\n  \"categories\": [\n    \"sports\"\n  ],\n  \"region\": \"IN-KA\",\n  \"adFormat\": \"BANNER\",\n  \"audienceSegments\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('requestId', 'req-' + pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('FILLED for our campaign', () => { pm.expect(b.status).to.eql('FILLED'); pm.expect(b.ad.campaignId).to.eql(pm.collectionVariables.get('campaignId')); });",
+                  "pm.test('tracking token present', () => pm.expect(b.tracking.token).to.be.a('string').and.not.empty);",
+                  "pm.collectionVariables.set('trackingToken', b.tracking.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Serve ad again, SAME requestId (idempotent)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Publisher-Key",
+                "value": "{{publisherKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/ads/serve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"publisherId\": \"{{publisherId}}\",\n  \"requestId\": \"{{requestId}}\",\n  \"pageUrl\": \"https://example.com/running-shoes\",\n  \"keywords\": [\n    \"running\",\n    \"fitness\",\n    \"shoes\"\n  ],\n  \"categories\": [\n    \"sports\"\n  ],\n  \"region\": \"IN-KA\",\n  \"adFormat\": \"BANNER\",\n  \"audienceSegments\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Do not regenerate requestId here. A publisher retry must get the original ad."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('same token returned, nothing reserved twice', () => pm.expect(pm.response.json().tracking.token).to.eql(pm.collectionVariables.get('trackingToken')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Serve ad, no keyword or category in common (NO_FILL)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Publisher-Key",
+                "value": "{{publisherKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/ads/serve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"publisherId\": \"{{publisherId}}\",\n  \"requestId\": \"{{requestId}}\",\n  \"pageUrl\": \"https://example.com/running-shoes\",\n  \"keywords\": [\n    \"yoga\"\n  ],\n  \"categories\": [],\n  \"region\": \"IN-KA\",\n  \"adFormat\": \"BANNER\",\n  \"audienceSegments\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('requestId', 'req-' + pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('NO_FILL / NO_ELIGIBLE_CAMPAIGN', () => { const b = pm.response.json(); pm.expect(b.status).to.eql('NO_FILL'); pm.expect(b.reason).to.eql('NO_ELIGIBLE_CAMPAIGN'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Record impression",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/events/impressions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{trackingToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 202', () => pm.response.to.have.status(202));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Record impression again (duplicate is harmless)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/events/impressions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{trackingToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 202', () => pm.response.to.have.status(202));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Record click (charges once)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/events/clicks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{trackingToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('SETTLED', () => pm.expect(pm.response.json().status).to.eql('SETTLED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Record click again (no second charge)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/events/clicks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{trackingToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('DUPLICATE', () => pm.expect(pm.response.json().status).to.eql('DUPLICATE'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Analytics (spend is exact; counts are eventually consistent)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{advertiserJwt}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/campaigns/{{campaignId}}/analytics?from={{today}}&to={{today}}",
+            "description": "Impressions and clicks come from Kafka, so they may lag by a moment. spentMinor comes from the ledger and is exact."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('today', new Date().toISOString().slice(0,10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('spent exactly one bid', () => pm.expect(pm.response.json().spentMinor).to.eql(1200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pause",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{advertiserJwt}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/campaigns/{{campaignId}}/pause"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('PAUSED', () => pm.expect(pm.response.json().status).to.eql('PAUSED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Serve while paused (never served, even if cached)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Publisher-Key",
+                "value": "{{publisherKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/ads/serve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"publisherId\": \"{{publisherId}}\",\n  \"requestId\": \"{{requestId}}\",\n  \"pageUrl\": \"https://example.com/running-shoes\",\n  \"keywords\": [\n    \"running\",\n    \"fitness\",\n    \"shoes\"\n  ],\n  \"categories\": [\n    \"sports\"\n  ],\n  \"region\": \"IN-KA\",\n  \"adFormat\": \"BANNER\",\n  \"audienceSegments\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Business rule 3. Even if the candidate cache still lists the campaign, the ledger gate must refuse."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('requestId', 'req-' + pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('not FILLED', () => pm.expect(pm.response.json().status).to.eql('NO_FILL'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Resume",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{advertiserJwt}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/campaigns/{{campaignId}}/resume"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('ACTIVE', () => pm.expect(pm.response.json().status).to.eql('ACTIVE'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Complete",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{advertiserJwt}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/campaigns/{{campaignId}}/complete"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('COMPLETED', () => pm.expect(pm.response.json().status).to.eql('COMPLETED'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Overspend protection (budget for exactly 3 serves)",
+      "item": [
+        {
+          "name": "Create campaign: bid 1000, total 3000",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{advertiserJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/campaigns",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Overspend Test\",\n  \"bidMinor\": 1000,\n  \"currency\": \"INR\",\n  \"totalBudgetMinor\": 3000,\n  \"dailyBudgetMinor\": 3000,\n  \"startAt\": \"{{startAt}}\",\n  \"endAt\": \"{{endAt}}\",\n  \"targeting\": {\n    \"keywords\": [\n      \"overspend-test\"\n    ],\n    \"categories\": [],\n    \"regions\": [],\n    \"audienceSegments\": []\n  },\n  \"ads\": [\n    {\n      \"format\": \"BANNER\",\n      \"headline\": \"Find Your Next Running Shoes\",\n      \"creativeUrl\": \"https://cdn.example.com/ad-501.png\",\n      \"destinationUrl\": \"https://example.com/products/shoes\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('budgetCampaignId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Activate",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{advertiserJwt}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/campaigns/{{budgetCampaignId}}/activate"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Serve #1 (FILLED)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Publisher-Key",
+                "value": "{{publisherKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/ads/serve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"publisherId\": \"{{publisherId}}\",\n  \"requestId\": \"{{requestId}}\",\n  \"pageUrl\": \"https://example.com/running-shoes\",\n  \"keywords\": [\n    \"overspend-test\"\n  ],\n  \"categories\": [\n    \"sports\"\n  ],\n  \"region\": \"IN-KA\",\n  \"adFormat\": \"BANNER\",\n  \"audienceSegments\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('requestId', 'req-' + pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('FILLED while funds remain', () => pm.expect(b.status).to.eql('FILLED'));",
+                  "pm.collectionVariables.set('tokenB1', b.tracking.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Serve #2 (FILLED)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Publisher-Key",
+                "value": "{{publisherKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/ads/serve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"publisherId\": \"{{publisherId}}\",\n  \"requestId\": \"{{requestId}}\",\n  \"pageUrl\": \"https://example.com/running-shoes\",\n  \"keywords\": [\n    \"overspend-test\"\n  ],\n  \"categories\": [\n    \"sports\"\n  ],\n  \"region\": \"IN-KA\",\n  \"adFormat\": \"BANNER\",\n  \"audienceSegments\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('requestId', 'req-' + pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('FILLED while funds remain', () => pm.expect(b.status).to.eql('FILLED'));",
+                  "pm.collectionVariables.set('tokenB2', b.tracking.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Serve #3 (FILLED)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Publisher-Key",
+                "value": "{{publisherKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/ads/serve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"publisherId\": \"{{publisherId}}\",\n  \"requestId\": \"{{requestId}}\",\n  \"pageUrl\": \"https://example.com/running-shoes\",\n  \"keywords\": [\n    \"overspend-test\"\n  ],\n  \"categories\": [\n    \"sports\"\n  ],\n  \"region\": \"IN-KA\",\n  \"adFormat\": \"BANNER\",\n  \"audienceSegments\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('requestId', 'req-' + pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('FILLED while funds remain', () => pm.expect(b.status).to.eql('FILLED'));",
+                  "pm.collectionVariables.set('tokenB3', b.tracking.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Serve #4 (NO_FILL)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Publisher-Key",
+                "value": "{{publisherKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/ads/serve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"publisherId\": \"{{publisherId}}\",\n  \"requestId\": \"{{requestId}}\",\n  \"pageUrl\": \"https://example.com/running-shoes\",\n  \"keywords\": [\n    \"overspend-test\"\n  ],\n  \"categories\": [\n    \"sports\"\n  ],\n  \"region\": \"IN-KA\",\n  \"adFormat\": \"BANNER\",\n  \"audienceSegments\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('requestId', 'req-' + pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('NO_FILL / BUDGET_UNAVAILABLE once funds are reserved', () => { pm.expect(b.status).to.eql('NO_FILL'); pm.expect(b.reason).to.eql('BUDGET_UNAVAILABLE'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Click #1 settles",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/events/clicks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{tokenB1}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('SETTLED', () => pm.expect(pm.response.json().status).to.eql('SETTLED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Serve #5 still NO_FILL (settled money is spent, not refunded)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Publisher-Key",
+                "value": "{{publisherKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/ads/serve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"publisherId\": \"{{publisherId}}\",\n  \"requestId\": \"{{requestId}}\",\n  \"pageUrl\": \"https://example.com/running-shoes\",\n  \"keywords\": [\n    \"overspend-test\"\n  ],\n  \"categories\": [\n    \"sports\"\n  ],\n  \"region\": \"IN-KA\",\n  \"adFormat\": \"BANNER\",\n  \"audienceSegments\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "After about 10 minutes (the reservation TTL) the two unclicked reservations expire and funds are released, so a later serve succeeds again."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('requestId', 'req-' + pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('still no fill', () => pm.expect(pm.response.json().status).to.eql('NO_FILL'));"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Total budget 3000 and bid 1000 means exactly three reservations can exist. Reservation, not spending, is what limits serves."
+    },
+    {
+      "name": "3. Negative and security cases",
+      "item": [
+        {
+          "name": "Get another advertiser's campaign -> 404 (not 403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{otherAdvertiserJwt}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/campaigns/{{campaignId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                  "pm.test('error code is CAMPAIGN_NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('CAMPAIGN_NOT_FOUND'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pause another advertiser's campaign -> 404",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{otherAdvertiserJwt}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/campaigns/{{campaignId}}/pause"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                  "pm.test('error code is CAMPAIGN_NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('CAMPAIGN_NOT_FOUND'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create with bid 0 -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{advertiserJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/campaigns",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Monsoon Running Shoes\",\n  \"bidMinor\": 0,\n  \"currency\": \"INR\",\n  \"totalBudgetMinor\": 5000000,\n  \"dailyBudgetMinor\": 500000,\n  \"startAt\": \"{{startAt}}\",\n  \"endAt\": \"{{endAt}}\",\n  \"targeting\": {\n    \"keywords\": [\n      \"running\",\n      \"shoes\"\n    ],\n    \"categories\": [\n      \"sports\"\n    ],\n    \"regions\": [\n      \"IN-KA\",\n      \"IN-MH\"\n    ],\n    \"audienceSegments\": []\n  },\n  \"ads\": [\n    {\n      \"format\": \"BANNER\",\n      \"headline\": \"Find Your Next Running Shoes\",\n      \"creativeUrl\": \"https://cdn.example.com/ad-501.png\",\n      \"destinationUrl\": \"https://example.com/products/shoes\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error code is VALIDATION_FAILED', () => pm.expect(pm.response.json().code).to.eql('VALIDATION_FAILED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create with end before start -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{advertiserJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/campaigns",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Monsoon Running Shoes\",\n  \"bidMinor\": 1200,\n  \"currency\": \"INR\",\n  \"totalBudgetMinor\": 5000000,\n  \"dailyBudgetMinor\": 500000,\n  \"startAt\": \"{{endAt}}\",\n  \"endAt\": \"{{startAt}}\",\n  \"targeting\": {\n    \"keywords\": [\n      \"running\",\n      \"shoes\"\n    ],\n    \"categories\": [\n      \"sports\"\n    ],\n    \"regions\": [\n      \"IN-KA\",\n      \"IN-MH\"\n    ],\n    \"audienceSegments\": []\n  },\n  \"ads\": [\n    {\n      \"format\": \"BANNER\",\n      \"headline\": \"Find Your Next Running Shoes\",\n      \"creativeUrl\": \"https://cdn.example.com/ad-501.png\",\n      \"destinationUrl\": \"https://example.com/products/shoes\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error code is VALIDATION_FAILED', () => pm.expect(pm.response.json().code).to.eql('VALIDATION_FAILED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create with daily budget above total -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{advertiserJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/campaigns",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Monsoon Running Shoes\",\n  \"bidMinor\": 1200,\n  \"currency\": \"INR\",\n  \"totalBudgetMinor\": 1000,\n  \"dailyBudgetMinor\": 2000,\n  \"startAt\": \"{{startAt}}\",\n  \"endAt\": \"{{endAt}}\",\n  \"targeting\": {\n    \"keywords\": [\n      \"running\",\n      \"shoes\"\n    ],\n    \"categories\": [\n      \"sports\"\n    ],\n    \"regions\": [\n      \"IN-KA\",\n      \"IN-MH\"\n    ],\n    \"audienceSegments\": []\n  },\n  \"ads\": [\n    {\n      \"format\": \"BANNER\",\n      \"headline\": \"Find Your Next Running Shoes\",\n      \"creativeUrl\": \"https://cdn.example.com/ad-501.png\",\n      \"destinationUrl\": \"https://example.com/products/shoes\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error code is VALIDATION_FAILED', () => pm.expect(pm.response.json().code).to.eql('VALIDATION_FAILED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create with no keywords or categories -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{advertiserJwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/campaigns",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Monsoon Running Shoes\",\n  \"bidMinor\": 1200,\n  \"currency\": \"INR\",\n  \"totalBudgetMinor\": 5000000,\n  \"dailyBudgetMinor\": 500000,\n  \"startAt\": \"{{startAt}}\",\n  \"endAt\": \"{{endAt}}\",\n  \"targeting\": {\n    \"keywords\": [],\n    \"categories\": [],\n    \"regions\": [],\n    \"audienceSegments\": []\n  },\n  \"ads\": [\n    {\n      \"format\": \"BANNER\",\n      \"headline\": \"Find Your Next Running Shoes\",\n      \"creativeUrl\": \"https://cdn.example.com/ad-501.png\",\n      \"destinationUrl\": \"https://example.com/products/shoes\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error code is VALIDATION_FAILED', () => pm.expect(pm.response.json().code).to.eql('VALIDATION_FAILED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Activate an already COMPLETED campaign -> 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{advertiserJwt}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/campaigns/{{campaignId}}/activate",
+            "description": "Run after the happy-path folder, which ends with Complete."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                  "pm.test('error code is INVALID_STATE_TRANSITION', () => pm.expect(pm.response.json().code).to.eql('INVALID_STATE_TRANSITION'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unknown campaign id -> 404",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{advertiserJwt}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/campaigns/00000000-0000-0000-0000-000000000000"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                  "pm.test('error code is CAMPAIGN_NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('CAMPAIGN_NOT_FOUND'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "No credentials on management API -> 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/campaigns/{{campaignId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Serve without publisher key -> 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/ads/serve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"publisherId\": \"{{publisherId}}\",\n  \"requestId\": \"{{requestId}}\",\n  \"pageUrl\": \"https://example.com/running-shoes\",\n  \"keywords\": [\n    \"running\",\n    \"fitness\",\n    \"shoes\"\n  ],\n  \"categories\": [\n    \"sports\"\n  ],\n  \"region\": \"IN-KA\",\n  \"adFormat\": \"BANNER\",\n  \"audienceSegments\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('requestId', 'req-' + pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Serve with another publisher's id -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Publisher-Key",
+                "value": "{{publisherKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/ads/serve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"publisherId\": \"someone-else\",\n  \"requestId\": \"{{requestId}}\",\n  \"pageUrl\": \"https://example.com/running-shoes\",\n  \"keywords\": [\n    \"running\",\n    \"fitness\",\n    \"shoes\"\n  ],\n  \"categories\": [\n    \"sports\"\n  ],\n  \"region\": \"IN-KA\",\n  \"adFormat\": \"BANNER\",\n  \"audienceSegments\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('requestId', 'req-' + pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                  "pm.test('error code is FORBIDDEN', () => pm.expect(pm.response.json().code).to.eql('FORBIDDEN'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Serve with malformed region -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Publisher-Key",
+                "value": "{{publisherKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/ads/serve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"publisherId\": \"{{publisherId}}\",\n  \"requestId\": \"{{requestId}}\",\n  \"pageUrl\": \"https://example.com/running-shoes\",\n  \"keywords\": [\n    \"running\",\n    \"fitness\",\n    \"shoes\"\n  ],\n  \"categories\": [\n    \"sports\"\n  ],\n  \"region\": \"india\",\n  \"adFormat\": \"BANNER\",\n  \"audienceSegments\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('requestId', 'req-' + pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error code is VALIDATION_FAILED', () => pm.expect(pm.response.json().code).to.eql('VALIDATION_FAILED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Click with a tampered token -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/events/clicks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{tamperedToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const t = pm.collectionVariables.get('trackingToken') || '';",
+                  "pm.collectionVariables.set('tamperedToken', t.slice(0, -3) + (t.endsWith('AAA') ? 'BBB' : 'AAA'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error code is INVALID_TRACKING_TOKEN', () => pm.expect(pm.response.json().code).to.eql('INVALID_TRACKING_TOKEN'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Click with garbage token -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/events/clicks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"not-a-token\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error code is INVALID_TRACKING_TOKEN', () => pm.expect(pm.response.json().code).to.eql('INVALID_TRACKING_TOKEN'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

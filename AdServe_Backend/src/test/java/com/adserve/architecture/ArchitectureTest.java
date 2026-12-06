@@ -36,4 +36,16 @@ class ArchitectureTest {
             .that().resideInAnyPackage("com.adserve.campaign..", "com.adserve.budget..", "com.adserve.serving..")
             .should().dependOnClassesThat().resideInAnyPackage(
                     "com.adserve.tracking.infrastructure..", "com.adserve.analytics.infrastructure..");
+
+    // controllers only talk to use cases and domain types, never to adapters
+    @ArchTest
+    static final ArchRule apiDoesNotDependOnInfrastructure = noClasses()
+            .that().resideInAPackage("..api..")
+            .should().dependOnClassesThat().resideInAnyPackage("..infrastructure..", "com.adserve.memory..");
+
+    // the in-memory adapters are reachable only through configuration
+    @ArchTest
+    static final ArchRule inMemoryAdaptersAreOnlyWiredByConfiguration = noClasses()
+            .that().resideOutsideOfPackages("com.adserve.memory..", "com.adserve.config..")
+            .should().dependOnClassesThat().resideInAPackage("com.adserve.memory..");
 }

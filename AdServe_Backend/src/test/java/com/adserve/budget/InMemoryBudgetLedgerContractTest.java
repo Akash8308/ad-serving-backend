@@ -2,7 +2,7 @@ package com.adserve.budget;
 
 import com.adserve.budget.domain.BudgetLedger;
 import com.adserve.shared.CampaignId;
-import com.adserve.testsupport.InMemoryBudgetLedger;
+import com.adserve.memory.InMemoryBudgetLedger;
 
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
